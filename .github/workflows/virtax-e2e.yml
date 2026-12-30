@@ -17,7 +17,7 @@ on:
         description: 'Also hibernate and wake the original VM (1 or 0)'
         default: '1'
       guest_image:
-        description: 'Optional pre-published guest image (for example ghcr.io/OWNER/batchbeacon-guest:TAG). Empty: build and serve from a local registry.'
+        description: 'Public guest image (for example ghcr.io/OWNER/batchbeacon-guest:TAG). Virtax refuses loopback registries, so an empty value stops at the pull.'
         default: ''
       runner:
         description: 'Runner label'
@@ -92,7 +92,11 @@ jobs:
       - name: Run the BatchBeacon scenario through the Virtax SDK
         id: e2e
         timeout-minutes: 14
-        run: node e2e/run-e2e.mjs
+        run: |
+          mkdir -p diag
+          set -o pipefail
+          export E2E_IMAGE="${IMAGE_REF}"
+          node e2e/run-e2e.mjs 2>&1 | tee diag/60-e2e.log
 
       - name: Collect diagnostics (journals, dmesg tail, dkms, vx state)
         if: always()
