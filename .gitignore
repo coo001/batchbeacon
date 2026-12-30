@@ -1,0 +1,8 @@
+node_modules/
+e2e-out/
+diag/
+cluster/
+test/.tmp/
+test/local-fixture/
+.virtax-state/
+*.log
