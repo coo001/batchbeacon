@@ -1,0 +1,1009 @@
+{
+  "schema": 2,
+  "mode": "real-virtax",
+  "startedAt": "2026-12-30T08:45:32.033Z",
+  "params": {
+    "image": "ghcr.io/coo001/batchbeacon-guest:99d34ce78a52",
+    "service": "batchbeacon",
+    "records": 10000,
+    "work": 3000,
+    "stepLimit": 500,
+    "vmMemoryMiB": 512,
+    "branchAt": 0.8,
+    "variants": 3,
+    "runnerVcpus": 4,
+    "readyTimeoutMs": 240000,
+    "hibernate": true,
+    "outDir": "e2e-out",
+    "switchAt": 8000,
+    "variantIds": [
+      "clamp",
+      "scale",
+      "offset"
+    ],
+    "concurrentBusyVms": {
+      "forkPath": 3,
+      "rerunPath": 3
+    }
+  },
+  "stages": [
+    {
+      "name": "control plane reachable; guest service registered",
+      "ok": true,
+      "ms": 3.8
+    },
+    {
+      "name": "pull guest image as boot disk",
+      "ok": true,
+      "ms": 259.6
+    },
+    {
+      "name": "create network",
+      "ok": true,
+      "ms": 4.9
+    },
+    {
+      "name": "create main VM and wait for guest service",
+      "ok": true,
+      "ms": 3972.4
+    },
+    {
+      "name": "submit batch",
+      "ok": true,
+      "ms": 37.5
+    },
+    {
+      "name": "process records up to the branch point in the main VM",
+      "ok": true,
+      "ms": 31633.5
+    },
+    {
+      "name": "capture point of the running VM",
+      "ok": true,
+      "ms": 1517.1
+    },
+    {
+      "name": "fork VM for clamp",
+      "ok": true,
+      "ms": 314.5
+    },
+    {
+      "name": "fork VM for scale",
+      "ok": true,
+      "ms": 296.5
+    },
+    {
+      "name": "fork VM for offset",
+      "ok": true,
+      "ms": 344.2
+    },
+    {
+      "name": "baseline: rerun the same variants from record 0 in fresh VMs",
+      "ok": true,
+      "ms": 61261.5
+    },
+    {
+      "name": "verify: original VM and identity fork finish identically",
+      "ok": true,
+      "ms": 9367.5
+    },
+    {
+      "name": "hibernate and wake the original VM",
+      "ok": true,
+      "ms": 1831.3
+    }
+  ],
+  "checks": [
+    {
+      "name": "local reference agrees with independent aggregation (original)",
+      "pass": true
+    },
+    {
+      "name": "local reference agrees with independent aggregation (identity)",
+      "pass": true
+    },
+    {
+      "name": "local reference agrees with independent aggregation (clamp)",
+      "pass": true
+    },
+    {
+      "name": "local reference agrees with independent aggregation (scale)",
+      "pass": true
+    },
+    {
+      "name": "local reference agrees with independent aggregation (offset)",
+      "pass": true
+    },
+    {
+      "name": "main reached the branch point",
+      "pass": true,
+      "detail": {
+        "cursor": 8000,
+        "half": 8000
+      }
+    },
+    {
+      "name": "before-capture hook reached the guest",
+      "pass": true,
+      "detail": [
+        {
+          "moment": "before-capture",
+          "at": 1798620368777
+        }
+      ]
+    },
+    {
+      "name": "clamp: continues the same job at the captured cursor",
+      "pass": true,
+      "detail": {
+        "cursor": 8000,
+        "digestEqual": true
+      }
+    },
+    {
+      "name": "clamp: same guest process as the original (memory carried by the point)",
+      "pass": true,
+      "detail": {
+        "bootId": true,
+        "pid": 62,
+        "mainPid": 62
+      }
+    },
+    {
+      "name": "scale: continues the same job at the captured cursor",
+      "pass": true,
+      "detail": {
+        "cursor": 8000,
+        "digestEqual": true
+      }
+    },
+    {
+      "name": "scale: same guest process as the original (memory carried by the point)",
+      "pass": true,
+      "detail": {
+        "bootId": true,
+        "pid": 62,
+        "mainPid": 62
+      }
+    },
+    {
+      "name": "offset: continues the same job at the captured cursor",
+      "pass": true,
+      "detail": {
+        "cursor": 8000,
+        "digestEqual": true
+      }
+    },
+    {
+      "name": "offset: same guest process as the original (memory carried by the point)",
+      "pass": true,
+      "detail": {
+        "bootId": true,
+        "pid": 62,
+        "mainPid": 62
+      }
+    },
+    {
+      "name": "clamp: completed all 10000 records",
+      "pass": true
+    },
+    {
+      "name": "clamp: per-group result equals locally computed expectation",
+      "pass": true
+    },
+    {
+      "name": "clamp: order-sensitive digest equals expectation (nothing skipped, nothing counted twice)",
+      "pass": true
+    },
+    {
+      "name": "clamp: group counts add up to the record count",
+      "pass": true
+    },
+    {
+      "name": "clamp: work units equal records x work (no record processed twice)",
+      "pass": true,
+      "detail": {
+        "workUnits": 30000000
+      }
+    },
+    {
+      "name": "clamp: event sequence strictly increasing, no duplicates",
+      "pass": true
+    },
+    {
+      "name": "clamp: event history begins with the pre-capture events",
+      "pass": true
+    },
+    {
+      "name": "scale: completed all 10000 records",
+      "pass": true
+    },
+    {
+      "name": "scale: per-group result equals locally computed expectation",
+      "pass": true
+    },
+    {
+      "name": "scale: order-sensitive digest equals expectation (nothing skipped, nothing counted twice)",
+      "pass": true
+    },
+    {
+      "name": "scale: group counts add up to the record count",
+      "pass": true
+    },
+    {
+      "name": "scale: work units equal records x work (no record processed twice)",
+      "pass": true,
+      "detail": {
+        "workUnits": 30000000
+      }
+    },
+    {
+      "name": "scale: event sequence strictly increasing, no duplicates",
+      "pass": true
+    },
+    {
+      "name": "scale: event history begins with the pre-capture events",
+      "pass": true
+    },
+    {
+      "name": "offset: completed all 10000 records",
+      "pass": true
+    },
+    {
+      "name": "offset: per-group result equals locally computed expectation",
+      "pass": true
+    },
+    {
+      "name": "offset: order-sensitive digest equals expectation (nothing skipped, nothing counted twice)",
+      "pass": true
+    },
+    {
+      "name": "offset: group counts add up to the record count",
+      "pass": true
+    },
+    {
+      "name": "offset: work units equal records x work (no record processed twice)",
+      "pass": true,
+      "detail": {
+        "workUnits": 30000000
+      }
+    },
+    {
+      "name": "offset: event sequence strictly increasing, no duplicates",
+      "pass": true
+    },
+    {
+      "name": "offset: event history begins with the pre-capture events",
+      "pass": true
+    },
+    {
+      "name": "branches with different transforms produce different results from the same prefix",
+      "pass": true
+    },
+    {
+      "name": "rerun clamp: result and digest equal the fork branch",
+      "pass": true
+    },
+    {
+      "name": "rerun scale: result and digest equal the fork branch",
+      "pass": true
+    },
+    {
+      "name": "rerun offset: result and digest equal the fork branch",
+      "pass": true
+    },
+    {
+      "name": "identity: continues the same job at the captured cursor",
+      "pass": true,
+      "detail": {
+        "cursor": 8000,
+        "digestEqual": true
+      }
+    },
+    {
+      "name": "identity: same guest process as the original (memory carried by the point)",
+      "pass": true,
+      "detail": {
+        "bootId": true,
+        "pid": 62,
+        "mainPid": 62
+      }
+    },
+    {
+      "name": "original: completed all 10000 records",
+      "pass": true
+    },
+    {
+      "name": "original: per-group result equals locally computed expectation",
+      "pass": true
+    },
+    {
+      "name": "original: order-sensitive digest equals expectation (nothing skipped, nothing counted twice)",
+      "pass": true
+    },
+    {
+      "name": "original: group counts add up to the record count",
+      "pass": true
+    },
+    {
+      "name": "original: work units equal records x work (no record processed twice)",
+      "pass": true,
+      "detail": {
+        "workUnits": 30000000
+      }
+    },
+    {
+      "name": "original: event sequence strictly increasing, no duplicates",
+      "pass": true
+    },
+    {
+      "name": "original: event history begins with the pre-capture events",
+      "pass": true
+    },
+    {
+      "name": "identity: completed all 10000 records",
+      "pass": true
+    },
+    {
+      "name": "identity: per-group result equals locally computed expectation",
+      "pass": true
+    },
+    {
+      "name": "identity: order-sensitive digest equals expectation (nothing skipped, nothing counted twice)",
+      "pass": true
+    },
+    {
+      "name": "identity: group counts add up to the record count",
+      "pass": true
+    },
+    {
+      "name": "identity: work units equal records x work (no record processed twice)",
+      "pass": true,
+      "detail": {
+        "workUnits": 30000000
+      }
+    },
+    {
+      "name": "identity: event sequence strictly increasing, no duplicates",
+      "pass": true
+    },
+    {
+      "name": "identity: event history begins with the pre-capture events",
+      "pass": true
+    },
+    {
+      "name": "original and identity fork finished with identical result and digest",
+      "pass": true
+    },
+    {
+      "name": "hibernate/wake keeps the job, digest and the same guest process",
+      "pass": true,
+      "detail": {
+        "hibernateMs": 1526.1,
+        "wakeMs": 272,
+        "guestAnswersAfterWakeMs": 16.1
+      }
+    }
+  ],
+  "measurements": {
+    "mainProvisionMs": {
+      "create": 3653.1,
+      "ready": 3972.1
+    },
+    "prefix": {
+      "records": 8000,
+      "calls": 16,
+      "ms": 31628.8
+    },
+    "forkSetup": {
+      "clamp": {
+        "diskCopyMs": 4.7,
+        "createToRunningMs": 294.6,
+        "guestAnswersMs": 14.7,
+        "totalMs": 314.3
+      },
+      "scale": {
+        "diskCopyMs": 4.7,
+        "createToRunningMs": 276.5,
+        "guestAnswersMs": 15.3,
+        "totalMs": 296.5
+      },
+      "offset": {
+        "diskCopyMs": 4.3,
+        "createToRunningMs": 304.2,
+        "guestAnswersMs": 35.6,
+        "totalMs": 344.1
+      }
+    },
+    "forkPath": {
+      "verificationCallsExcludedMs": 54.8,
+      "variants": [
+        "clamp",
+        "scale",
+        "offset"
+      ],
+      "concurrentBusyVms": 3,
+      "captureMs": 1517.2,
+      "forkSetupMs": 955.6,
+      "branchesMs": 12897.1,
+      "decisionToAnswersMs": 15454,
+      "recordsProcessed": 14000,
+      "perBranch": {
+        "clamp": {
+          "records": 2000,
+          "steps": 4,
+          "ms": 12673.1
+        },
+        "scale": {
+          "records": 2000,
+          "steps": 4,
+          "ms": 12896.6
+        },
+        "offset": {
+          "records": 2000,
+          "steps": 4,
+          "ms": 9872.8
+        }
+      }
+    },
+    "rerunPath": {
+      "variants": [
+        "clamp",
+        "scale",
+        "offset"
+      ],
+      "concurrentBusyVms": 3,
+      "decisionToAnswersMs": 61261.4,
+      "provisionMaxMs": 1976.2,
+      "runMaxMs": 59449.1,
+      "recordsProcessed": 30000,
+      "perVariant": {
+        "clamp": {
+          "records": 10000,
+          "provisionMs": 1976.2,
+          "runMs": 58829.2,
+          "doneAtMs": 60805.5
+        },
+        "scale": {
+          "records": 10000,
+          "provisionMs": 1812,
+          "runMs": 59449.1,
+          "doneAtMs": 61261.3
+        },
+        "offset": {
+          "records": 10000,
+          "provisionMs": 1805.7,
+          "runMs": 48002.4,
+          "doneAtMs": 49808.4
+        }
+      }
+    },
+    "comparison": {
+      "variants": [
+        "clamp",
+        "scale",
+        "offset"
+      ],
+      "runnerVcpus": 4,
+      "concurrentBusyVms": {
+        "forkPath": 3,
+        "rerunPath": 3
+      },
+      "branchPointRecord": 8000,
+      "totalRecords": 10000,
+      "a_recordsProcessed": {
+        "withFork": 14000,
+        "withRerun": 30000,
+        "notReprocessed": 16000
+      },
+      "b_decisionToAnswersMs": {
+        "withFork": 15454,
+        "withRerun": 61261.4,
+        "forkBreakdown": {
+          "captureMs": 1517.2,
+          "forkSetupMs": 955.6,
+          "branchesMs": 12897.1
+        },
+        "rerunBreakdown": {
+          "provisionMaxMs": 1976.2,
+          "runMaxMs": 59449.1
+        }
+      },
+      "c_totalWallMs": {
+        "forkIncludingFirstPart": 47082.8,
+        "rerunVariantsKnownUpFront": 61261.4,
+        "rerunDecidedAtBranchPointDerived": 92890.2
+      },
+      "notes": [
+        "(b) starts when the branch point is reached: fork = capture + fork setup + remaining records; rerun = fresh VM provisioning + all records from 0.",
+        "(c) adds the first part. With idle CPU, variants known up front and rerun in parallel from t=0 cannot be beaten by a fork that must first finish the first part alone.",
+        "The fork path timer excludes the verification status reads made on each fork (forkPath.verificationCallsExcludedMs).",
+        "rerunDecidedAtBranchPointDerived = first part (measured once, in the main VM) + rerun path; it is the sum of two measured numbers, not a separate run."
+      ]
+    },
+    "hibernateWake": {
+      "hibernateMs": 1526.1,
+      "wakeMs": 272,
+      "guestAnswersAfterWakeMs": 16.1
+    }
+  },
+  "infos": {
+    "mainAtStart": {
+      "bootId": "7dd2bf4a-833b-4102-82ab-92778607e17b",
+      "pid": 62,
+      "startedAt": 1798620336965,
+      "now": 1798620337068,
+      "machine": "mch_8a01626cae79ae6b8a54",
+      "why": "started",
+      "configs": 1,
+      "hooks": [],
+      "jobs": 0,
+      "node": "v22.24.0",
+      "arch": "x64",
+      "persistence": "memory"
+    },
+    "mainGuestKernel": {
+      "code": 0,
+      "out": "Linux 6.18.66\n",
+      "err": ""
+    },
+    "mainServiceDir": {
+      "code": 0,
+      "out": "total 12\ndrwxr-xr-x  3 root root 4096 Jan  1  1970 .\ndrwxr-xr-x 18 root root 4096 Jan  1  1970 batchbeacon\n-rw-r--r--  1 root root  121 Jan  1  1970 batchbeacon.json\n",
+      "err": ""
+    },
+    "pointDisks": [
+      "boot"
+    ],
+    "mainAfterCapture": {
+      "hooks": [
+        {
+          "moment": "before-capture",
+          "at": 1798620368777
+        }
+      ]
+    },
+    "clampAtFork": {
+      "bootIdEqualsMain": true,
+      "pid": 62,
+      "hooks": [
+        {
+          "moment": "before-capture",
+          "at": 1798620368777
+        },
+        {
+          "moment": "after-start-from-point",
+          "at": 1798620370695
+        }
+      ]
+    },
+    "scaleAtFork": {
+      "bootIdEqualsMain": true,
+      "pid": 62,
+      "hooks": [
+        {
+          "moment": "before-capture",
+          "at": 1798620368777
+        },
+        {
+          "moment": "after-start-from-point",
+          "at": 1798620370989
+        }
+      ]
+    },
+    "offsetAtFork": {
+      "bootIdEqualsMain": true,
+      "pid": 62,
+      "hooks": [
+        {
+          "moment": "before-capture",
+          "at": 1798620368777
+        },
+        {
+          "moment": "after-start-from-point",
+          "at": 1798620371312
+        }
+      ]
+    },
+    "clampFinal": {
+      "phase": "completed",
+      "cursor": 10000,
+      "digest": "8a70bbccf0c0c3710868e89e35114da79ed23d2e94453b73e0a5e8fedf9b4b24",
+      "applied": [
+        {
+          "from": 0,
+          "transform": {
+            "kind": "identity"
+          }
+        },
+        {
+          "from": 8000,
+          "transform": {
+            "kind": "clamp",
+            "min": 0,
+            "max": 100
+          }
+        }
+      ],
+      "result": [
+        {
+          "group": "g0",
+          "count": 1263,
+          "sum": 76865,
+          "min": -40,
+          "max": 160
+        },
+        {
+          "group": "g1",
+          "count": 1192,
+          "sum": 69189,
+          "min": -40,
+          "max": 160
+        },
+        {
+          "group": "g2",
+          "count": 1234,
+          "sum": 74923,
+          "min": -40,
+          "max": 160
+        },
+        {
+          "group": "g3",
+          "count": 1228,
+          "sum": 72480,
+          "min": -40,
+          "max": 160
+        },
+        {
+          "group": "g4",
+          "count": 1244,
+          "sum": 76514,
+          "min": -40,
+          "max": 160
+        },
+        {
+          "group": "g5",
+          "count": 1287,
+          "sum": 75936,
+          "min": -40,
+          "max": 160
+        },
+        {
+          "group": "g6",
+          "count": 1218,
+          "sum": 72834,
+          "min": -40,
+          "max": 160
+        },
+        {
+          "group": "g7",
+          "count": 1334,
+          "sum": 78338,
+          "min": -40,
+          "max": 160
+        }
+      ]
+    },
+    "scaleFinal": {
+      "phase": "completed",
+      "cursor": 10000,
+      "digest": "595af70c70349c538d01ec4789122c8a590d874bf6b60b1365002b64c7766ede",
+      "applied": [
+        {
+          "from": 0,
+          "transform": {
+            "kind": "identity"
+          }
+        },
+        {
+          "from": 8000,
+          "transform": {
+            "kind": "scale",
+            "factor": 1.5
+          }
+        }
+      ],
+      "result": [
+        {
+          "group": "g0",
+          "count": 1263,
+          "sum": 85596.5,
+          "min": -60,
+          "max": 240
+        },
+        {
+          "group": "g1",
+          "count": 1192,
+          "sum": 77271,
+          "min": -60,
+          "max": 240
+        },
+        {
+          "group": "g2",
+          "count": 1234,
+          "sum": 84714,
+          "min": -60,
+          "max": 240
+        },
+        {
+          "group": "g3",
+          "count": 1228,
+          "sum": 81903,
+          "min": -58.5,
+          "max": 240
+        },
+        {
+          "group": "g4",
+          "count": 1244,
+          "sum": 84400.5,
+          "min": -60,
+          "max": 240
+        },
+        {
+          "group": "g5",
+          "count": 1287,
+          "sum": 85252.5,
+          "min": -60,
+          "max": 240
+        },
+        {
+          "group": "g6",
+          "count": 1218,
+          "sum": 81406.5,
+          "min": -58.5,
+          "max": 240
+        },
+        {
+          "group": "g7",
+          "count": 1334,
+          "sum": 87644.5,
+          "min": -60,
+          "max": 238.5
+        }
+      ]
+    },
+    "offsetFinal": {
+      "phase": "completed",
+      "cursor": 10000,
+      "digest": "64270aaa06914907c0ec9c67ef436fa98de1838ea48a5b5e1eafcfe351be18c0",
+      "applied": [
+        {
+          "from": 0,
+          "transform": {
+            "kind": "identity"
+          }
+        },
+        {
+          "from": 8000,
+          "transform": {
+            "kind": "offset",
+            "add": 25
+          }
+        }
+      ],
+      "result": [
+        {
+          "group": "g0",
+          "count": 1263,
+          "sum": 84022,
+          "min": -40,
+          "max": 185
+        },
+        {
+          "group": "g1",
+          "count": 1192,
+          "sum": 76147,
+          "min": -40,
+          "max": 185
+        },
+        {
+          "group": "g2",
+          "count": 1234,
+          "sum": 82800,
+          "min": -40,
+          "max": 185
+        },
+        {
+          "group": "g3",
+          "count": 1228,
+          "sum": 80529,
+          "min": -40,
+          "max": 185
+        },
+        {
+          "group": "g4",
+          "count": 1244,
+          "sum": 83547,
+          "min": -40,
+          "max": 185
+        },
+        {
+          "group": "g5",
+          "count": 1287,
+          "sum": 83868,
+          "min": -40,
+          "max": 185
+        },
+        {
+          "group": "g6",
+          "count": 1218,
+          "sum": 80135,
+          "min": -40,
+          "max": 185
+        },
+        {
+          "group": "g7",
+          "count": 1334,
+          "sum": 86685,
+          "min": -40,
+          "max": 184
+        }
+      ]
+    },
+    "identityAtFork": {
+      "bootIdEqualsMain": true,
+      "pid": 62,
+      "hooks": [
+        {
+          "moment": "before-capture",
+          "at": 1798620368777
+        },
+        {
+          "moment": "after-start-from-point",
+          "at": 1798620445854
+        }
+      ]
+    },
+    "originalFinal": {
+      "phase": "completed",
+      "cursor": 10000,
+      "digest": "1632a4e3a53088fc08545f598f95079524ad2a83f2f7392ab18e775308f0d7e7",
+      "applied": [
+        {
+          "from": 0,
+          "transform": {
+            "kind": "identity"
+          }
+        }
+      ],
+      "result": [
+        {
+          "group": "g0",
+          "count": 1263,
+          "sum": 78347,
+          "min": -40,
+          "max": 160
+        },
+        {
+          "group": "g1",
+          "count": 1192,
+          "sum": 70297,
+          "min": -40,
+          "max": 160
+        },
+        {
+          "group": "g2",
+          "count": 1234,
+          "sum": 76700,
+          "min": -40,
+          "max": 160
+        },
+        {
+          "group": "g3",
+          "count": 1228,
+          "sum": 73954,
+          "min": -40,
+          "max": 160
+        },
+        {
+          "group": "g4",
+          "count": 1244,
+          "sum": 77472,
+          "min": -40,
+          "max": 160
+        },
+        {
+          "group": "g5",
+          "count": 1287,
+          "sum": 77043,
+          "min": -40,
+          "max": 160
+        },
+        {
+          "group": "g6",
+          "count": 1218,
+          "sum": 74310,
+          "min": -40,
+          "max": 160
+        },
+        {
+          "group": "g7",
+          "count": 1334,
+          "sum": 79610,
+          "min": -40,
+          "max": 160
+        }
+      ]
+    },
+    "identityFinal": {
+      "phase": "completed",
+      "cursor": 10000,
+      "digest": "1632a4e3a53088fc08545f598f95079524ad2a83f2f7392ab18e775308f0d7e7",
+      "applied": [
+        {
+          "from": 0,
+          "transform": {
+            "kind": "identity"
+          }
+        }
+      ],
+      "result": [
+        {
+          "group": "g0",
+          "count": 1263,
+          "sum": 78347,
+          "min": -40,
+          "max": 160
+        },
+        {
+          "group": "g1",
+          "count": 1192,
+          "sum": 70297,
+          "min": -40,
+          "max": 160
+        },
+        {
+          "group": "g2",
+          "count": 1234,
+          "sum": 76700,
+          "min": -40,
+          "max": 160
+        },
+        {
+          "group": "g3",
+          "count": 1228,
+          "sum": 73954,
+          "min": -40,
+          "max": 160
+        },
+        {
+          "group": "g4",
+          "count": 1244,
+          "sum": 77472,
+          "min": -40,
+          "max": 160
+        },
+        {
+          "group": "g5",
+          "count": 1287,
+          "sum": 77043,
+          "min": -40,
+          "max": 160
+        },
+        {
+          "group": "g6",
+          "count": 1218,
+          "sum": 74310,
+          "min": -40,
+          "max": 160
+        },
+        {
+          "group": "g7",
+          "count": 1334,
+          "sum": 79610,
+          "min": -40,
+          "max": 160
+        }
+      ]
+    },
+    "mainAfterWake": {
+      "hooks": [
+        "before-capture",
+        "before-capture",
+        "after-wake"
+      ]
+    }
+  },
+  "verdict": "pass",
+  "finishedAt": "2026-12-30T08:47:36.791Z"
+}

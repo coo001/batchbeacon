@@ -1,0 +1,82 @@
+2026-12-30T08:45:32.210Z [check] PASS local reference agrees with independent aggregation (original)
+2026-12-30T08:45:32.371Z [check] PASS local reference agrees with independent aggregation (identity)
+2026-12-30T08:45:32.540Z [check] PASS local reference agrees with independent aggregation (clamp)
+2026-12-30T08:45:32.713Z [check] PASS local reference agrees with independent aggregation (scale)
+2026-12-30T08:45:32.879Z [check] PASS local reference agrees with independent aggregation (offset)
+2026-12-30T08:45:32.880Z [stage] control plane reachable; guest service registered ...
+2026-12-30T08:45:32.884Z [stage] control plane reachable; guest service registered ok 3.8 ms
+2026-12-30T08:45:32.884Z [stage] pull guest image as boot disk ...
+2026-12-30T08:45:33.143Z [stage] pull guest image as boot disk ok 259.6 ms
+2026-12-30T08:45:33.144Z [stage] create network ...
+2026-12-30T08:45:33.149Z [stage] create network ok 4.9 ms
+2026-12-30T08:45:33.149Z [stage] create main VM and wait for guest service ...
+2026-12-30T08:45:37.121Z [stage] create main VM and wait for guest service ok 3972.4 ms
+2026-12-30T08:45:37.144Z [stage] submit batch ...
+2026-12-30T08:45:37.182Z [stage] submit batch ok 37.5 ms
+2026-12-30T08:45:37.182Z [stage] process records up to the branch point in the main VM ...
+2026-12-30T08:46:08.815Z [stage] process records up to the branch point in the main VM ok 31633.5 ms
+2026-12-30T08:46:08.815Z [check] PASS main reached the branch point :: {"cursor":8000,"half":8000}
+2026-12-30T08:46:08.820Z [stage] capture point of the running VM ...
+2026-12-30T08:46:10.337Z [stage] capture point of the running VM ok 1517.1 ms
+2026-12-30T08:46:10.421Z [check] PASS before-capture hook reached the guest :: [{"moment":"before-capture","at":1798620368777}]
+2026-12-30T08:46:10.421Z [stage] fork VM for clamp ...
+2026-12-30T08:46:10.736Z [stage] fork VM for clamp ok 314.5 ms
+2026-12-30T08:46:10.736Z [stage] fork VM for scale ...
+2026-12-30T08:46:11.032Z [stage] fork VM for scale ok 296.5 ms
+2026-12-30T08:46:11.032Z [stage] fork VM for offset ...
+2026-12-30T08:46:11.376Z [stage] fork VM for offset ok 344.2 ms
+2026-12-30T08:46:11.391Z [check] PASS clamp: continues the same job at the captured cursor :: {"cursor":8000,"digestEqual":true}
+2026-12-30T08:46:11.391Z [check] PASS clamp: same guest process as the original (memory carried by the point) :: {"bootId":true,"pid":62,"mainPid":62}
+2026-12-30T08:46:11.417Z [check] PASS scale: continues the same job at the captured cursor :: {"cursor":8000,"digestEqual":true}
+2026-12-30T08:46:11.417Z [check] PASS scale: same guest process as the original (memory carried by the point) :: {"bootId":true,"pid":62,"mainPid":62}
+2026-12-30T08:46:11.431Z [check] PASS offset: continues the same job at the captured cursor :: {"cursor":8000,"digestEqual":true}
+2026-12-30T08:46:11.431Z [check] PASS offset: same guest process as the original (memory carried by the point) :: {"bootId":true,"pid":62,"mainPid":62}
+2026-12-30T08:46:24.329Z [check] PASS clamp: completed all 10000 records
+2026-12-30T08:46:24.329Z [check] PASS clamp: per-group result equals locally computed expectation
+2026-12-30T08:46:24.329Z [check] PASS clamp: order-sensitive digest equals expectation (nothing skipped, nothing counted twice)
+2026-12-30T08:46:24.329Z [check] PASS clamp: group counts add up to the record count
+2026-12-30T08:46:24.329Z [check] PASS clamp: work units equal records x work (no record processed twice) :: {"workUnits":30000000}
+2026-12-30T08:46:24.329Z [check] PASS clamp: event sequence strictly increasing, no duplicates
+2026-12-30T08:46:24.329Z [check] PASS clamp: event history begins with the pre-capture events
+2026-12-30T08:46:24.329Z [check] PASS scale: completed all 10000 records
+2026-12-30T08:46:24.329Z [check] PASS scale: per-group result equals locally computed expectation
+2026-12-30T08:46:24.329Z [check] PASS scale: order-sensitive digest equals expectation (nothing skipped, nothing counted twice)
+2026-12-30T08:46:24.329Z [check] PASS scale: group counts add up to the record count
+2026-12-30T08:46:24.329Z [check] PASS scale: work units equal records x work (no record processed twice) :: {"workUnits":30000000}
+2026-12-30T08:46:24.329Z [check] PASS scale: event sequence strictly increasing, no duplicates
+2026-12-30T08:46:24.329Z [check] PASS scale: event history begins with the pre-capture events
+2026-12-30T08:46:24.330Z [check] PASS offset: completed all 10000 records
+2026-12-30T08:46:24.330Z [check] PASS offset: per-group result equals locally computed expectation
+2026-12-30T08:46:24.330Z [check] PASS offset: order-sensitive digest equals expectation (nothing skipped, nothing counted twice)
+2026-12-30T08:46:24.330Z [check] PASS offset: group counts add up to the record count
+2026-12-30T08:46:24.330Z [check] PASS offset: work units equal records x work (no record processed twice) :: {"workUnits":30000000}
+2026-12-30T08:46:24.330Z [check] PASS offset: event sequence strictly increasing, no duplicates
+2026-12-30T08:46:24.330Z [check] PASS offset: event history begins with the pre-capture events
+2026-12-30T08:46:24.330Z [check] PASS branches with different transforms produce different results from the same prefix
+2026-12-30T08:46:24.330Z [stage] baseline: rerun the same variants from record 0 in fresh VMs ...
+2026-12-30T08:47:25.592Z [stage] baseline: rerun the same variants from record 0 in fresh VMs ok 61261.5 ms
+2026-12-30T08:47:25.592Z [check] PASS rerun clamp: result and digest equal the fork branch
+2026-12-30T08:47:25.592Z [check] PASS rerun scale: result and digest equal the fork branch
+2026-12-30T08:47:25.592Z [check] PASS rerun offset: result and digest equal the fork branch
+2026-12-30T08:47:25.592Z [stage] verify: original VM and identity fork finish identically ...
+2026-12-30T08:47:25.910Z [check] PASS identity: continues the same job at the captured cursor :: {"cursor":8000,"digestEqual":true}
+2026-12-30T08:47:25.910Z [check] PASS identity: same guest process as the original (memory carried by the point) :: {"bootId":true,"pid":62,"mainPid":62}
+2026-12-30T08:47:34.959Z [check] PASS original: completed all 10000 records
+2026-12-30T08:47:34.959Z [check] PASS original: per-group result equals locally computed expectation
+2026-12-30T08:47:34.959Z [check] PASS original: order-sensitive digest equals expectation (nothing skipped, nothing counted twice)
+2026-12-30T08:47:34.959Z [check] PASS original: group counts add up to the record count
+2026-12-30T08:47:34.959Z [check] PASS original: work units equal records x work (no record processed twice) :: {"workUnits":30000000}
+2026-12-30T08:47:34.959Z [check] PASS original: event sequence strictly increasing, no duplicates
+2026-12-30T08:47:34.959Z [check] PASS original: event history begins with the pre-capture events
+2026-12-30T08:47:34.959Z [check] PASS identity: completed all 10000 records
+2026-12-30T08:47:34.959Z [check] PASS identity: per-group result equals locally computed expectation
+2026-12-30T08:47:34.959Z [check] PASS identity: order-sensitive digest equals expectation (nothing skipped, nothing counted twice)
+2026-12-30T08:47:34.960Z [check] PASS identity: group counts add up to the record count
+2026-12-30T08:47:34.960Z [check] PASS identity: work units equal records x work (no record processed twice) :: {"workUnits":30000000}
+2026-12-30T08:47:34.960Z [check] PASS identity: event sequence strictly increasing, no duplicates
+2026-12-30T08:47:34.960Z [check] PASS identity: event history begins with the pre-capture events
+2026-12-30T08:47:34.960Z [check] PASS original and identity fork finished with identical result and digest
+2026-12-30T08:47:34.960Z [stage] verify: original VM and identity fork finish identically ok 9367.5 ms
+2026-12-30T08:47:34.960Z [stage] hibernate and wake the original VM ...
+2026-12-30T08:47:36.791Z [check] PASS hibernate/wake keeps the job, digest and the same guest process :: {"hibernateMs":1526.1,"wakeMs":272,"guestAnswersAfterWakeMs":16.1}
+2026-12-30T08:47:36.791Z [stage] hibernate and wake the original VM ok 1831.3 ms
