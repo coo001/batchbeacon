@@ -222,7 +222,7 @@ export async function runScenario({client, cfg, MiB, log = console.log, mode = '
           rerunDecidedAtBranchPointDerived: round(prefix.ms + rp.decisionToAnswersMs),
         },
         notes: ['(b) starts when the branch point is reached: fork = capture + fork setup + remaining records; rerun = fresh VM provisioning + all records from 0.',
-          '(c) adds the first part. With idle CPU, variants known up front and rerun in parallel from t=0 cannot be beaten by a fork that must first finish the first part alone.',
+          '(c) adds the first part. In theory, with idle CPU and variants known up front, a parallel rerun from t=0 should not be beaten by a fork that must first finish the first part alone; concurrent VMs can slow each other, so the measured order may differ.',
           'The fork path timer excludes the verification status reads made on each fork (forkPath.verificationCallsExcludedMs).',
           'rerunDecidedAtBranchPointDerived = first part (measured once, in the main VM) + rerun path; it is the sum of two measured numbers, not a separate run.'],
       };
