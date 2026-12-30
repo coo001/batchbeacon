@@ -2,34 +2,85 @@
 
 **Branch a running batch job.** BatchBeacon is a Virtax guest service that keeps a batch job (progress, partial group
 totals, an order-sensitive digest) in the memory of a VM. Because Virtax can capture a running VM with its memory and start
-copies of it, one batch can be stopped halfway, forked, and each copy can finish the *remaining* records with a different
-transform, without reprocessing the records that were already done.
+copies of it, one batch can be stopped at a branch point, forked, and each copy can finish the *remaining* records with a
+different transform, without reprocessing the records that were already done.
 
 Built for the virtax Holiday Hackathon.
 
-> **Execution result: pending.**
-> Nothing below has been measured on a real Virtax cluster yet. The numbers will come from the `virtax-e2e` workflow run and
-> will be pasted here from its artifact (`results.json`, `summary.md`). Until then, only the local tests listed under
-> "What is verified" have been run.
+## Status
+
+- **The full scenario has run on real Virtax and passed:**
+  [Actions run 52710724858](https://github.com/coo001/batchbeacon/actions/runs/52710724858) (GitHub-hosted `ubuntu-26.04`
+  runner, 4 vCPU, kernel 7.0 azure, Virtax 0.1.27 single node, 1 vCPU / 512 MiB VMs). Every functional check passed: forks
+  continued the same guest process at the captured cursor, every branch's result and digest equalled an independently
+  computed expectation, and hibernate/wake kept the job.
+- **That run's timing comparison was not fair, and its numbers should not be quoted as a speed result.** It compared a fork
+  path with 4 concurrently busy VMs (original + identity fork + 2 timed forks) against a rerun path with 2 busy VMs, and it started
+  the clocks at different points. See "Measured numbers" below. The workflow and the metrics were redefined afterwards.
+- **A run with the corrected measurement is pending.** The cells marked `pending` below are filled from that run's
+  `results.json`; nothing in them is estimated.
 
 ## The scene that needs Virtax
 
 1. Create a VM from the BatchBeacon image. Virtax's init starts the `batchbeacon` guest service inside it.
-2. From the host, with the TypeScript SDK, submit a batch of N records and process the first half.
+2. From the host, with the TypeScript SDK, submit a batch of N records and process it up to a branch point (default: 80%).
 3. `machine.capture` a **point** of the running VM (the guest is told by the `before-capture` hook).
-4. Make three forks from the point (`disk.copy` of the point's boot disk, `image.point`, `machine.create`).
+4. Make V forks from the point (`disk.copy` of the point's boot disk, `image.point`, `machine.create`), one per variant.
    Each fork is the *same guest process* with the job in memory at the same cursor.
-5. The original and the forks finish the second half at the same time: original and one fork unchanged, one fork clamping
-   values to 0..100, one fork scaling values by 1.5 (`retune`).
-6. The same variants are run again **from record 0 in fresh VMs** (no capture, no fork). This is the baseline.
-7. The run measures, and does not assume: records processed with fork versus rerun, wall time of both paths, capture time,
-   disk copy and fork start times, and checks that every branch's result and digest equal an independently computed
-   expectation (nothing skipped, nothing counted twice).
-8. Optionally, the original VM is hibernated and woken; the job must survive (`after-wake` hook).
+5. Each fork applies its own transform (`retune`) to the remaining records and finishes: clamp to 0..100, scale by 1.5,
+   add 25 (and optionally a 20..80 band). Default V = 3.
+6. **Baseline:** the same V variants are run again from record 0 in V fresh VMs, with no capture and no fork.
+7. Outside every timer, the original VM and an identity fork finish the batch and must agree exactly: same result, same
+   digest, no record counted twice.
+8. Optionally the original VM is hibernated and woken; the job must survive (`after-wake` hook).
 
-Without capture/fork the only way to compare transforms from a shared midpoint is to reprocess the first half once per
-variant, or to build checkpoint/restore into the application. Here the application keeps plain in-memory state and the VM
+Without capture/fork the only way to compare transforms from a shared branch point is to reprocess the records before it once
+per variant, or to build checkpoint/restore into the application. Here the application keeps plain in-memory state and the VM
 carries it.
+
+## What is measured, and how to read it
+
+Both paths use the same V variants and the same number of concurrently busy VMs (V, one vCPU each). The runner's vCPU count
+is written to `results.json`. The three metrics:
+
+- **(a) Records processed** by all variants together. Fork path: the first part once + V x the remaining records. Rerun path:
+  V x all records.
+- **(b) Branch point to all answers.** The clock starts when the branch point is reached. Fork path: capture + fork setup +
+  the remaining records. Rerun path: fresh VM provisioning + all records from 0.
+- **(c) Total wall clock including the first part.** Fork path: first part + (b). Rerun path with variants known up front:
+  its own full run from t=0. A second figure, "rerun decided at the branch point", is first part + rerun path and is derived
+  by adding two measured numbers.
+
+**What the fork does and does not buy.** On a runner with spare CPU, if all variants are known before the job starts, V fresh
+VMs running in parallel from t=0 finish in about one full run, and a fork path that must first finish the first part in a
+single VM and then branch **cannot beat that in (c)**. The fork's advantage is in (a), the work not repeated, and in (b), the
+time to answers once the branch is *decided at the branch point*, for example after looking at a partial result at 80%, when
+the alternative is to start over. If CPU is the bottleneck (more variants than vCPUs), the saved records turn into saved time
+in (c) as well. The README reports (c) as measured, whichever way it falls.
+
+### Measured numbers
+
+New run (branch point 80%, 3 variants, equal concurrency on both paths): **pending** (filled from the next run's `results.json`).
+
+| metric | with capture/fork | rerun from record 0 |
+| --- | --- | --- |
+| (a) records processed | pending | pending |
+| (b) branch point to all answers | pending | pending |
+| (c) total wall clock incl. first part | pending | pending |
+
+Earlier run [52710724858](https://github.com/coo001/batchbeacon/actions/runs/52710724858) (branch point 50%, 10000 records,
+3000 work rounds per record, **unequal conditions**, kept for transparency):
+
+| quantity | with capture/fork | rerun from record 0 |
+| --- | --- | --- |
+| concurrently busy VMs in the timed part | 4 (original, identity fork, clamp fork, scale fork) | 2 (clamp, scale) |
+| variants compared | 2 (clamp, scale) | 2 (clamp, scale) |
+| records processed, 2 variants | 15000 (5000 once + 2 x 5000) | 20000 (2 x 10000) |
+| time shown in the old summary | 44.3 s (first part 14.5 s + capture 2.3 s + fork setup 0.8 s for three forks + branches 26.6 s) | 31.0 s (provisioning 1.1 s + run 29.8 s) |
+
+The 44.3 s versus 31.0 s was not an apples-to-apples result: the fork side included the first part and two extra busy VMs, the
+rerun side had neither. Capture took 2.3 s and each fork was running within 0.35 s of the create call in that run; those two
+figures are the actual cost of branching.
 
 ## What is in the box
 
@@ -39,11 +90,11 @@ carries it.
 | `src/virtax-adapter.mjs` | Guest-service adapter: `init`/`hook` contract and seven raw unary methods (`Submit`, `Status`, `Step`, `Cancel`, `Events`, `Retune`, `Info`) |
 | `guest/main.mjs` | Entry point that Virtax init starts inside the VM (`serveGuestService` from the `virtax` SDK) |
 | `Dockerfile` | One image used both as the guest-service image and the machine's boot image |
-| `e2e/` | Scenario, deterministic dataset, and the SDK driver that produces `results.json` |
+| `e2e/` | Scenario, deterministic dataset, and the SDK driver that produces `results.json` and `summary.md` |
 | `scripts/ci/` | Runner preparation, pinned Virtax install, cluster file patching, diagnostics |
-| `.github/workflows/virtax-e2e.yml` | The real run (see below) |
-| `.github/workflows/publish-guest-image.yml` | Optional fallback that publishes the guest image to GHCR (manual only) |
-| `test/` | Unit tests, tests against the published `virtax` SDK (real gRPC guest server, official fake control plane), and a driver rehearsal |
+| `.github/workflows/virtax-e2e.yml` | The real run |
+| `.github/workflows/publish-guest-image.yml` | Publishes the guest image to GHCR (manual) |
+| `test/` | Unit tests, tests against the published `virtax` SDK (real gRPC guest server, official fake control plane), a driver rehearsal |
 
 State lives in the guest process memory on purpose: the point carries it. `src/file-store.mjs` is an optional local JSON
 snapshot for running the engine outside a VM.
@@ -58,46 +109,54 @@ npm test
 npm run demo
 ```
 
-On Virtax: run the **virtax-e2e** workflow (Actions tab, "Run workflow"). It:
+On Virtax, run the **virtax-e2e** workflow (Actions tab, "Run workflow"). Inputs: `records`, `work`, `branch_at` (default
+0.8; 0.5 also works), `variants` (1..4, default 3), `hibernate`, `guest_image`, `runner`. The job:
 
-1. prints kernel, KVM, disk and port facts, and stops early with a clear message if the kernel is older than 6.17 or
-   `/dev/kvm` is missing;
+1. prints kernel, KVM, disk and port facts, and stops early if the kernel is older than 6.17 or `/dev/kvm` is missing;
 2. sets the `/dev/kvm` udev rule, frees disk, makes SSH to the runner itself work;
-3. builds the guest image and serves it from a throwaway registry on the runner's loopback;
-4. installs Virtax **0.1.27** with the official `virtax-install` (one-server path, checksum verified), writes the
-   starter single-node `cluster.toml`, patches the documented keys, adds the guest service, runs `up`;
-5. runs `e2e/run-e2e.mjs` through the published SDK and uploads `e2e-out/` and `diag/` (service journals, DKMS log, dmesg tail,
-   `vx` state) as an artifact, whether or not earlier steps failed.
+3. installs Virtax **0.1.27** with the official `virtax-install` (one-server path, checksum verified), writes the starter
+   single-node `cluster.toml`, patches the documented keys, registers the guest service, runs `up`;
+4. runs `e2e/run-e2e.mjs` through the published SDK and uploads `e2e-out/` and `diag/` (service journals, DKMS log, dmesg
+   tail, `vx` state) as an artifact, whether or not earlier steps failed.
 
-No secrets are used. Permissions are `contents: read`. The runner is disposable; the operator API key it creates stays on it.
+No secrets are used. Permissions are `contents: read`. The runner is disposable.
 
-Environment of the driver (all optional except the image): `E2E_IMAGE`, `E2E_RECORDS` (10..10000, default 10000),
-`E2E_WORK` (synthetic per-record work rounds, default 3000), `E2E_STEP_LIMIT`, `E2E_BRANCH_AT`, `E2E_VM_MEMORY_MIB`,
-`E2E_HIBERNATE`.
+### GHCR guest image
+
+The worker pulls the guest image from a registry. **Virtax refused a loopback registry address** (a throwaway registry on
+`127.0.0.1:5000` did not work), so the image must come from a public registry. Publish it once:
+
+1. Run the **publish-guest-image** workflow. It builds the `Dockerfile` and pushes `ghcr.io/<owner>/batchbeacon-guest:<sha12>`
+   using the job's own `GITHUB_TOKEN`.
+2. In the package settings on GitHub, set the package visibility to **public**.
+3. Pass that reference as `guest_image` to **virtax-e2e**. The default points at the image used for the first passing run.
+
+The image only needs to be published again when `src/`, `guest/`, `Dockerfile`, `package.json` or `package-lock.json` change.
+Everything else (driver, scenario, workflow, scripts) can change without a new image.
+
+Driver environment (all optional except the image): `E2E_IMAGE`, `E2E_RECORDS` (10..10000, default 10000), `E2E_WORK`
+(synthetic per-record work rounds, default 3000), `E2E_BRANCH_AT` (default 0.8), `E2E_VARIANTS` (default 3), `E2E_STEP_LIMIT`,
+`E2E_VM_MEMORY_MIB`, `E2E_RUNNER_VCPUS`, `E2E_HIBERNATE`.
 
 ## What is verified (and what is not)
 
-Verified locally, without Virtax:
+Verified on real Virtax (run 52710724858): guest service registration, VM creation from the image, capture, fork, hooks,
+same-process continuation in forks, correct and non-duplicated results on every branch, hibernate and wake.
 
-- Engine behavior, adapter contract, retune/digest semantics, snapshot-and-continue equivalence (unit tests).
-- The adapter against the **published** `virtax@0.1.27` package: a real `serveGuestService` gRPC server on a unix socket,
-  the real `virtax.init.Guest` `Configure`/`Hook` calls, and all methods over gRPC.
-- The e2e driver against the **official `virtax/testing` fake control plane** (with guest calls relayed to in-process guests).
-  This is a rehearsal of the driver's API usage and logic. It is not a Virtax run: the fake does not run VMs, and the
-  fork there is simulated by copying the ledger.
+Verified locally without Virtax: engine behavior, adapter contract against the **published** `virtax@0.1.27` package (a real
+`serveGuestService` gRPC server and the real `virtax.init.Guest` calls), and the driver's logic against the official
+`virtax/testing` fake control plane (a rehearsal; the fake does not run VMs).
 
-Not verified until the workflow has run: that the worker can pull the guest image from the runner's http loopback registry,
-that the guest service starts inside a real VM, that capture/fork/wake carry the running process, any timing, any saving.
-The README will be updated from the artifact, including failures.
+Not yet available: the corrected timing comparison (pending run).
 
 ## Honest limits
 
 - A GitHub-hosted runner is a nested VM with no official guarantee of KVM or kernel version. It is a test bed, not a
-  performance reference.
+  performance reference, and timings from one run are one sample.
 - The per-record "work" is synthetic (hash rounds) so that time is measurable. Results never depend on it.
 - Forks share the guest's process state, including random generators; BatchBeacon's results are deterministic and do not use
   randomness. The driver does not rely on connections from before the capture.
-- A fork can use up to twice its memory on the worker (Virtax docs); the runner VMs are kept at 512 MiB.
+- A fork can use up to twice its memory on the worker (Virtax docs); the VMs are kept at 512 MiB.
 - Single node: no live migration; hibernate and wake only.
 
 ## Event rules, new work, AI assistance
