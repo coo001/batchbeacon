@@ -37,6 +37,9 @@ if command -v vx >/dev/null 2>&1; then
   done
 fi
 
+# The installer log contains the throwaway cluster's operator key (via ::add-mask::). Strip it before the upload.
+sed -i -E 's/vxk_[0-9A-Za-z]+/vxk_REDACTED/g' diag/*.log
+
 echo "================ diagnostics summary (tails) ================"
 for f in diag/dmesg-tail.log diag/dkms-status.log diag/journal-virtax-control.service.log diag/journal-virtax-worker.service.log diag/journal-virtax-storage.service.log diag/vx-machine-list.log diag/docker.log; do
   [ -s "$f" ] || continue
