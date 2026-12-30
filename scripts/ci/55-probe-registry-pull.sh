@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Early, clear answer to "can the worker pull from the runner's local http registry?" Never fails the job:
-# the e2e driver reports the same fact as its own stage, and README explains the ghcr fallback.
+# Early, clear answer to "can the worker pull the guest image?" Never fails the job: the e2e driver reports the same fact
+# as its own stage. The image must come from a public registry (README: "GHCR guest image").
 set -uo pipefail
 mkdir -p diag
 exec > >(tee diag/55-probe-registry-pull.log) 2>&1

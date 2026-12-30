@@ -23,7 +23,7 @@ run df                   bash -c 'df -h; free -h'
 run ports                bash -c 'sudo ss -tulnp'
 run processes            bash -c 'ps aux --sort=-%mem | head -25'
 run iptables-forward     bash -c 'sudo iptables -S FORWARD | head -20'
-run docker               bash -c 'docker ps -a; docker logs bb-registry 2>&1 | tail -n 60; curl -s http://127.0.0.1:5000/v2/_catalog'
+run docker               bash -c 'docker ps -a 2>&1 | head -20'
 run vx-node-list         vx node list
 run vx-machine-list      vx machine list
 run vx-guest-service     vx guest-service list
