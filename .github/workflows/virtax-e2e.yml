@@ -1,0 +1,115 @@
+name: virtax-e2e
+
+# Installs Virtax (single node, pinned release) on a GitHub-hosted runner, builds and registers the BatchBeacon guest
+# service, creates real VMs, captures a running batch, forks it, and compares the branches with a rerun-from-scratch baseline.
+# No secrets are used. The runner is disposable. /dev/kvm and kernel >= 6.17 are NOT guaranteed by GitHub: the job reports
+# what it found and fails early with a clear message if the runner cannot host Virtax.
+on:
+  workflow_dispatch:
+    inputs:
+      records:
+        description: 'Records in the batch (10..10000)'
+        default: '10000'
+      work:
+        description: 'Synthetic per-record work rounds'
+        default: '3000'
+      hibernate:
+        description: 'Also hibernate and wake the original VM (1 or 0)'
+        default: '1'
+      guest_image:
+        description: 'Optional pre-published guest image (for example ghcr.io/OWNER/batchbeacon-guest:TAG). Empty: build and serve from a local registry.'
+        default: ''
+      runner:
+        description: 'Runner label'
+        default: 'ubuntu-26.04'
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ${{ inputs.runner || 'ubuntu-26.04' }}
+    timeout-minutes: 30
+    env:
+      E2E_RECORDS: ${{ inputs.records || '10000' }}
+      E2E_WORK: ${{ inputs.work || '3000' }}
+      E2E_HIBERNATE: ${{ inputs.hibernate || '1' }}
+      GUEST_IMAGE_INPUT: ${{ inputs.guest_image }}
+      E2E_OUT: e2e-out
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Host facts (kernel, KVM, disk, ports)
+        run: bash scripts/ci/00-host-info.sh
+
+      - name: Prepare runner (kernel gate, /dev/kvm udev rule, disk, ports, apt)
+        timeout-minutes: 6
+        run: bash scripts/ci/10-prepare-runner.sh
+
+      - name: Install dependencies (pinned lockfile, no install scripts)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Unit tests and fake-control rehearsal
+        continue-on-error: true
+        run: |
+          mkdir -p diag
+          set -o pipefail
+          npm test 2>&1 | tee diag/unit-tests.log
+
+      - name: SSH to this runner (virtax-install works over SSH)
+        run: bash scripts/ci/20-ssh-localhost.sh
+
+      - name: Resolve guest image reference
+        run: |
+          if [ -n "${GUEST_IMAGE_INPUT}" ]; then
+            echo "IMAGE_REF=${GUEST_IMAGE_INPUT}" >> "$GITHUB_ENV"
+            echo "USE_LOCAL_REGISTRY=0" >> "$GITHUB_ENV"
+          else
+            echo "IMAGE_REF=127.0.0.1:5000/batchbeacon/guest:${GITHUB_SHA::12}" >> "$GITHUB_ENV"
+            echo "USE_LOCAL_REGISTRY=1" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build guest image and serve it from a local registry
+        if: env.USE_LOCAL_REGISTRY == '1'
+        timeout-minutes: 8
+        run: bash scripts/ci/30-registry-and-image.sh
+
+      - name: Install Virtax 0.1.27 (virtax-install, single node) and register the guest service
+        timeout-minutes: 14
+        run: bash scripts/ci/40-install-virtax.sh
+
+      - name: Install vx and show the cluster
+        run: bash scripts/ci/50-install-vx-and-check.sh
+
+      - name: Probe - can the worker pull the guest image?
+        timeout-minutes: 6
+        run: bash scripts/ci/55-probe-registry-pull.sh
+
+      - name: Run the BatchBeacon scenario through the Virtax SDK
+        id: e2e
+        timeout-minutes: 14
+        run: node e2e/run-e2e.mjs
+
+      - name: Collect diagnostics (journals, dmesg tail, dkms, vx state)
+        if: always()
+        run: bash scripts/ci/90-collect-diagnostics.sh
+
+      - name: Job summary
+        if: always()
+        run: |
+          if [ -f e2e-out/summary.md ]; then cat e2e-out/summary.md >> "$GITHUB_STEP_SUMMARY"; else echo "e2e produced no summary (see diag/ in the artifact)" >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Upload results and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: virtax-e2e-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            e2e-out/
+            diag/
+          if-no-files-found: warn
+          retention-days: 30

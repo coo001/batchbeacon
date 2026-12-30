@@ -1,0 +1,28 @@
+name: publish-guest-image
+
+# OPTIONAL fallback, manual only. Use it if the Virtax worker cannot pull from the runner's local http registry:
+# it publishes the guest image to GHCR with the job's own GITHUB_TOKEN (no stored secrets). Make the package public
+# once, then pass its reference as the `guest_image` input of virtax-e2e.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and push
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          owner="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          ref="ghcr.io/${owner}/batchbeacon-guest:${GITHUB_SHA::12}"
+          echo "${TOKEN}" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          docker build -t "${ref}" .
+          docker push "${ref}"
+          echo "Published ${ref}. Set the package visibility to public, then run virtax-e2e with guest_image=${ref}" | tee -a "$GITHUB_STEP_SUMMARY"
