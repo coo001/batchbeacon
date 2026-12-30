@@ -9,16 +9,15 @@ Built for the virtax Holiday Hackathon.
 
 ## Status
 
-- **The full scenario has run on real Virtax and passed:**
-  [Actions run 52710724858](https://github.com/coo001/batchbeacon/actions/runs/52710724858) (GitHub-hosted `ubuntu-26.04`
-  runner, 4 vCPU, kernel 7.0 azure, Virtax 0.1.27 single node, 1 vCPU / 512 MiB VMs). Every functional check passed: forks
-  continued the same guest process at the captured cursor, every branch's result and digest equalled an independently
-  computed expectation, and hibernate/wake kept the job.
-- **That run's timing comparison was not fair, and its numbers should not be quoted as a speed result.** It compared a fork
-  path with 4 concurrently busy VMs (original + identity fork + 2 timed forks) against a rerun path with 2 busy VMs, and it started
-  the clocks at different points. See "Measured numbers" below. The workflow and the metrics were redefined afterwards.
-- **A run with the corrected measurement is pending.** The cells marked `pending` below are filled from that run's
-  `results.json`; nothing in them is estimated.
+- **The full scenario has run on real Virtax twice and passed both times.** The corrected, equal-conditions run is
+  [Actions run 52714006680](https://github.com/coo001/batchbeacon/actions/runs/52714006680) (GitHub-hosted `ubuntu-26.04` runner, 4 vCPU, kernel 7.0 azure, single Virtax node,
+  SDK 0.1.27, 1 vCPU / 512 MiB VMs, branch point 80%, 3 variants, equal concurrency on both paths): **56 of 56 checks passed**.
+  Forks continued the same guest process at the captured cursor, every branch's result and digest equalled an independently
+  computed expectation, and hibernate/wake kept the job. The numbers below come from that run's `results.json`. **It is one
+  run (n = 1), so treat the timings as one observation, not a distribution.**
+- The first run, [52710724858](https://github.com/coo001/batchbeacon/actions/runs/52710724858), also passed all its functional
+  checks (45 of 45), but its timing comparison was not fair (4 busy VMs on the fork side against 2 on the rerun side, clocks
+  started at different points) and is kept below only for transparency. It is not a speed result.
 
 ## The scene that needs Virtax
 
@@ -51,22 +50,45 @@ is written to `results.json`. The three metrics:
   its own full run from t=0. A second figure, "rerun decided at the branch point", is first part + rerun path and is derived
   by adding two measured numbers.
 
-**What the fork does and does not buy.** On a runner with spare CPU, if all variants are known before the job starts, V fresh
-VMs running in parallel from t=0 finish in about one full run, and a fork path that must first finish the first part in a
-single VM and then branch **cannot beat that in (c)**. The fork's advantage is in (a), the work not repeated, and in (b), the
-time to answers once the branch is *decided at the branch point*, for example after looking at a partial result at 80%, when
-the alternative is to start over. If CPU is the bottleneck (more variants than vCPUs), the saved records turn into saved time
-in (c) as well. The README reports (c) as measured, whichever way it falls.
+**What the fork does and does not buy.** In theory, on a runner with spare CPU where all variants are known before the job
+starts, V fresh VMs running in parallel from t=0 finish in about one full run, and a fork path that must first finish the first
+part alone and then branch cannot beat that in (c). The fork's sure advantage is in (a), the work not repeated, and in (b), the
+time to answers once the branch is *decided at the branch point* (for example after looking at a partial result at 80%), when the
+alternative is to start over. **On run 52714006680 that expectation about (c) did not hold:** the fork path was also faster in
+(c) (47.1 s against 61.3 s). See "Why (c) went the fork's way in this run" below for what was observed and what is only a guess.
 
 ### Measured numbers
 
-New run (branch point 80%, 3 variants, equal concurrency on both paths): **pending** (filled from the next run's `results.json`).
+Run [52714006680](https://github.com/coo001/batchbeacon/actions/runs/52714006680) (branch point 80% = record 8000 of 10000, 3 variants clamp/scale/offset, 3000 work rounds per record,
+3 busy VMs on **each** path, 4 vCPU runner, **n = 1**). Verification of original vs identity fork is outside every timer.
 
 | metric | with capture/fork | rerun from record 0 |
 | --- | --- | --- |
-| (a) records processed | pending | pending |
-| (b) branch point to all answers | pending | pending |
-| (c) total wall clock incl. first part | pending | pending |
+| (a) records processed | 14000 (8000 once + 3 x 2000) | 30000 (3 x 10000) |
+| (b) branch point to all answers | **15.5 s** (capture 1.5 s + fork setup 1.0 s + branches 12.9 s) | **61.3 s** (provisioning 2.0 s + run 59.4 s) |
+| (c) total wall clock incl. first part | **47.1 s** (first part 31.6 s + 15.5 s) | 61.3 s (variants known up front, parallel from t=0); 92.9 s if the rerun is only decided at the branch point (first part + rerun, derived by adding two measured numbers) |
+
+Fork setup per fork took 0.28 to 0.31 s from the create call to running (disk copy under 5 ms). Hibernate 1.5 s, wake 0.3 s.
+
+#### Why (c) went the fork's way in this run
+
+Observed (from `results.json`, same run):
+
+| phase | records | VMs busy at once | time | records per second per VM |
+| --- | --- | --- | --- | --- |
+| first part in the main VM | 8000 | 1 | 31.6 s | about 253 |
+| fork branches | 2000 each | 3 | 9.9 to 12.9 s | about 155 to 203 |
+| rerun from record 0 | 10000 each | 3 | 48.0 to 59.4 s | about 168 to 208 |
+
+The same guest code ran about 20 to 40% slower per VM while three VMs were busy than while one was. A rerun that processed
+10000 records at the single-VM rate would have taken about 40 s; it took 59.4 s (slowest variant), which is why the parallel rerun
+did not finish in "about one full run" and lost to the fork in (c).
+
+Not established: *why* the VMs slowed each other. Possible causes are shared memory bandwidth or caches, the nested
+virtualization of a GitHub-hosted runner, host-side work (Virtax and the runner agent also use CPU), or noisy neighbours; we did
+not run an experiment to separate them. The offset variant was about 20% faster than clamp and scale in both paths, so there is
+also variance between VMs that we did not explain. Because this is a single run, a different runner or a repeat could narrow or
+reverse the (c) gap; (a) is exact by construction and (b) depends mostly on how much of the work the fork skips.
 
 Earlier run [52710724858](https://github.com/coo001/batchbeacon/actions/runs/52710724858) (branch point 50%, 10000 records,
 3000 work rounds per record, **unequal conditions**, kept for transparency):
@@ -91,6 +113,7 @@ figures are the actual cost of branching.
 | `guest/main.mjs` | Entry point that Virtax init starts inside the VM (`serveGuestService` from the `virtax` SDK) |
 | `Dockerfile` | One image used both as the guest-service image and the machine's boot image |
 | `e2e/` | Scenario, deterministic dataset, and the SDK driver that produces `results.json` and `summary.md` |
+| `results/run-52714006680/` | Unedited `results.json`, `summary.md` and `e2e.log` of the measured run |
 | `scripts/ci/` | Runner preparation, pinned Virtax install, cluster file patching, diagnostics |
 | `.github/workflows/virtax-e2e.yml` | The real run |
 | `.github/workflows/publish-guest-image.yml` | Publishes the guest image to GHCR (manual) |
@@ -140,14 +163,14 @@ Driver environment (all optional except the image): `E2E_IMAGE`, `E2E_RECORDS` (
 
 ## What is verified (and what is not)
 
-Verified on real Virtax (run 52710724858): guest service registration, VM creation from the image, capture, fork, hooks,
+Verified on real Virtax (runs 52710724858 and 52714006680): guest service registration, VM creation from the image, capture, fork, hooks,
 same-process continuation in forks, correct and non-duplicated results on every branch, hibernate and wake.
 
 Verified locally without Virtax: engine behavior, adapter contract against the **published** `virtax@0.1.27` package (a real
 `serveGuestService` gRPC server and the real `virtax.init.Guest` calls), and the driver's logic against the official
 `virtax/testing` fake control plane (a rehearsal; the fake does not run VMs).
 
-Not yet available: the corrected timing comparison (pending run).
+The timing comparison is one run (n = 1) on a shared 4 vCPU runner; no repeat runs, no statistics.
 
 ## Honest limits
 
