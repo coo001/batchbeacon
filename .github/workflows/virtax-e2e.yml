@@ -1,9 +1,10 @@
 name: virtax-e2e
 
-# Installs Virtax (single node, pinned release) on a GitHub-hosted runner, builds and registers the BatchBeacon guest
-# service, creates real VMs, captures a running batch, forks it, and compares the branches with a rerun-from-scratch baseline.
-# No secrets are used. The runner is disposable. /dev/kvm and kernel >= 6.17 are NOT guaranteed by GitHub: the job reports
-# what it found and fails early with a clear message if the runner cannot host Virtax.
+# Installs Virtax (single node, pinned release) on a GitHub-hosted runner, registers the BatchBeacon guest service, creates
+# real VMs, captures a running batch, forks it, and compares the forks with a rerun-from-scratch baseline that has the same
+# variants and the same number of concurrently busy VMs. No secrets are used. The runner is disposable. /dev/kvm and
+# kernel >= 6.17 are NOT guaranteed by GitHub: the job reports what it found and fails early if the runner cannot host Virtax.
+# The guest image must be a public registry image: Virtax refuses loopback registry addresses (see README).
 on:
   workflow_dispatch:
     inputs:
@@ -13,12 +14,18 @@ on:
       work:
         description: 'Synthetic per-record work rounds'
         default: '3000'
+      branch_at:
+        description: 'Fraction of the batch processed before the branch point (0..1 exclusive; 0.8 default, 0.5 also works)'
+        default: '0.8'
+      variants:
+        description: 'Variants timed on both paths (1..4; 3 keeps every busy VM on its own vCPU of a 4 vCPU runner)'
+        default: '3'
       hibernate:
         description: 'Also hibernate and wake the original VM (1 or 0)'
         default: '1'
       guest_image:
-        description: 'Public guest image (for example ghcr.io/OWNER/batchbeacon-guest:TAG). Virtax refuses loopback registries, so an empty value stops at the pull.'
-        default: ''
+        description: 'Public guest image built from this repo (see README, "GHCR guest image")'
+        default: 'ghcr.io/coo001/batchbeacon-guest:99d34ce78a52'
       runner:
         description: 'Runner label'
         default: 'ubuntu-26.04'
@@ -33,8 +40,10 @@ jobs:
     env:
       E2E_RECORDS: ${{ inputs.records || '10000' }}
       E2E_WORK: ${{ inputs.work || '3000' }}
+      E2E_BRANCH_AT: ${{ inputs.branch_at || '0.8' }}
+      E2E_VARIANTS: ${{ inputs.variants || '3' }}
       E2E_HIBERNATE: ${{ inputs.hibernate || '1' }}
-      GUEST_IMAGE_INPUT: ${{ inputs.guest_image }}
+      GUEST_IMAGE_INPUT: ${{ inputs.guest_image || 'ghcr.io/coo001/batchbeacon-guest:99d34ce78a52' }}
       E2E_OUT: e2e-out
     steps:
       - uses: actions/checkout@v4
@@ -65,18 +74,9 @@ jobs:
 
       - name: Resolve guest image reference
         run: |
-          if [ -n "${GUEST_IMAGE_INPUT}" ]; then
-            echo "IMAGE_REF=${GUEST_IMAGE_INPUT}" >> "$GITHUB_ENV"
-            echo "USE_LOCAL_REGISTRY=0" >> "$GITHUB_ENV"
-          else
-            echo "IMAGE_REF=127.0.0.1:5000/batchbeacon/guest:${GITHUB_SHA::12}" >> "$GITHUB_ENV"
-            echo "USE_LOCAL_REGISTRY=1" >> "$GITHUB_ENV"
-          fi
-
-      - name: Build guest image and serve it from a local registry
-        if: env.USE_LOCAL_REGISTRY == '1'
-        timeout-minutes: 8
-        run: bash scripts/ci/30-registry-and-image.sh
+          if [ -z "${GUEST_IMAGE_INPUT}" ]; then echo "::error::guest_image is required (a public registry image; loopback registries are refused by Virtax)"; exit 1; fi
+          echo "IMAGE_REF=${GUEST_IMAGE_INPUT}" >> "$GITHUB_ENV"
+          echo "E2E_RUNNER_VCPUS=$(nproc)" >> "$GITHUB_ENV"
 
       - name: Install Virtax 0.1.27 (virtax-install, single node) and register the guest service
         timeout-minutes: 14

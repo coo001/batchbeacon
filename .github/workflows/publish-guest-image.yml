@@ -1,8 +1,9 @@
 name: publish-guest-image
 
-# OPTIONAL fallback, manual only. Use it if the Virtax worker cannot pull from the runner's local http registry:
-# it publishes the guest image to GHCR with the job's own GITHUB_TOKEN (no stored secrets). Make the package public
-# once, then pass its reference as the `guest_image` input of virtax-e2e.
+# Manual only. Virtax refuses loopback registry addresses, so the guest image must come from a public registry.
+# This publishes it to GHCR with the job's own GITHUB_TOKEN (no stored secrets). Make the package public once, then pass its
+# reference as the `guest_image` input of virtax-e2e (the default points at the image published for the first passing run).
+# Only needed again when src/, guest/, Dockerfile, package.json or package-lock.json change.
 on:
   workflow_dispatch:
 
