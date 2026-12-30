@@ -35,7 +35,7 @@ size = "64GiB"
 name = "ingress-0"
 addresses = ["198.51.100.10"]
 `;
-const o = {user: 'runner', ip: '10.1.0.4', dev: 'eth0', image: '127.0.0.1:5000/batchbeacon/guest:abc', version: '0.1.27', pool: '24GiB'};
+const o = {user: 'runner', ip: '10.1.0.4', dev: 'eth0', image: 'ghcr.io/example/batchbeacon-guest:abc', version: '0.1.27', pool: '24GiB'};
 test('patches only documented keys and appends the guest service', () => {
   const r = patch(starter, o);
   assert.deepEqual(r.missing, []);
@@ -47,7 +47,7 @@ test('patches only documented keys and appends the guest service', () => {
   assert.match(r.text, /\[cluster\.worker\]\noutside = "eth0"/);
   assert.match(r.text, /\[release\]\nversion = "0\.1\.27"/);
   assert.match(r.text, /size = "24GiB"/);
-  assert.match(r.text, /\[\[cluster\.guest_services\]\]\nname = "batchbeacon"\nimage = "127\.0\.0\.1:5000\/batchbeacon\/guest:abc"/);
+  assert.match(r.text, /\[\[cluster\.guest_services\]\]\nname = "batchbeacon"\nimage = "ghcr\.io\/example\/batchbeacon-guest:abc"/);
   assert.match(r.text, /name = "ctl-0"/);
 });
 test('is idempotent for keys and keeps existing sections', () => {
